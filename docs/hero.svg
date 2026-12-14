@@ -1,0 +1,322 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <defs>
+    <style>
+      .bg { fill: #FAF8F4; }
+      .panel { fill: #FFFFFF; stroke: #E8E3D9; stroke-width: 1.5; }
+      .soft-bg { fill: #F4F2EC; }
+      .canvas { fill: #F5F6F8; }
+      .card { fill: #FFFFFF; }
+      .title { font: 700 26px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #24211E; }
+      .subtitle { font: 400 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #6E685F; }
+      .h3 { font: 600 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #24211E; }
+      .body { font: 400 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #37342F; }
+      .muted { font: 400 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #8B847A; }
+      .pill-text { font: 500 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #37342F; }
+      .accent-text { font: 600 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #6D4AFF; }
+      .white-text { font: 600 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #FFFFFF; }
+      .mono { font: 500 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #6D4AFF; }
+      .cal-day { font: 500 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #37342F; text-anchor: middle; }
+      .cal-wd { font: 500 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #9A938A; text-anchor: middle; }
+      .cal-out { font: 400 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #C8C2B8; text-anchor: middle; }
+      .badge-num { font: 700 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #FFFFFF; text-anchor: middle; }
+      .callout-title { font: 600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #24211E; }
+      .callout-desc { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #6E685F; }
+    </style>
+    <filter id="shadow" x="-6%" y="-6%" width="112%" height="116%">
+      <feDropShadow dx="0" dy="4" stdDeviation="10" flood-color="#1A1714" flood-opacity="0.06"/>
+    </filter>
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="114%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#1A1714" flood-opacity="0.05"/>
+    </filter>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect class="bg" width="1200" height="800"/>
+
+  <!-- Top Header Copy -->
+  <text x="52" y="54" class="title">CARD — Capture, Attribute, Relate, Discover</text>
+  <text x="52" y="80" class="subtitle">Folder-free memo stream for Obsidian: real-time full-screen notes with inline header bar, calendar timeline, topics &amp; people backlinks.</text>
+
+  <!-- ==================== LEFT: DESKTOP WORKBENCH WINDOW ==================== -->
+  <g transform="translate(52, 108)" filter="url(#shadow)">
+    <rect x="0" y="0" width="740" height="540" rx="16" fill="#F5F6F8" stroke="#E4DFD5" stroke-width="1.5"/>
+
+    <!-- Window titlebar + pinned tab -->
+    <rect x="0" y="0" width="740" height="40" rx="16" fill="#EFECE6"/>
+    <rect x="0" y="24" width="740" height="16" fill="#EFECE6"/>
+    <circle cx="20" cy="20" r="5" fill="#F87171"/>
+    <circle cx="38" cy="20" r="5" fill="#FBBF24"/>
+    <circle cx="56" cy="20" r="5" fill="#34D399"/>
+
+    <!-- Pinned Workbench Tab -->
+    <rect x="80" y="8" width="166" height="32" rx="8" fill="#FFFFFF"/>
+    <text x="96" y="28" class="pill-text">CARD Workbench</text>
+    <circle cx="230" cy="24" r="3.5" fill="#7A5AF8"/>
+
+    <!-- Second tab (open note) -->
+    <text x="268" y="28" class="muted">20261214-Best ramen shop...</text>
+
+    <!-- Workbench Subheader -->
+    <rect x="0" y="40" width="740" height="52" fill="#FFFFFF"/>
+    <line x1="0" y1="92" x2="740" y2="92" stroke="#ECEAE4" stroke-width="1"/>
+
+    <!-- Segmented Tabs -->
+    <rect x="20" y="50" width="222" height="32" rx="9" fill="#F4F3F0"/>
+    <rect x="23" y="53" width="72" height="26" rx="7" fill="#FFFFFF" filter="url(#cardShadow)"/>
+    <text x="59" y="70" class="pill-text" text-anchor="middle">Stream</text>
+    <text x="131" y="70" class="muted" text-anchor="middle">Topics</text>
+    <text x="203" y="70" class="muted" text-anchor="middle">Relations</text>
+
+    <!-- + New CTA -->
+    <rect x="634" y="51" width="86" height="30" rx="15" fill="#7A5AF8"/>
+    <text x="677" y="70" class="white-text" text-anchor="middle">+ New</text>
+
+    <!-- Left Calendar Card -->
+    <g transform="translate(20, 110)" filter="url(#cardShadow)">
+      <rect x="0" y="0" width="228" height="268" rx="14" class="card"/>
+      <text x="16" y="28" class="h3">2026-12</text>
+      <text x="150" y="27" class="muted">‹</text>
+      <text x="168" y="27" class="muted">Today</text>
+      <text x="206" y="27" class="muted">›</text>
+
+      <!-- Weekdays -->
+      <text x="24" y="54" class="cal-wd">Mo</text>
+      <text x="54" y="54" class="cal-wd">Tu</text>
+      <text x="84" y="54" class="cal-wd">We</text>
+      <text x="114" y="54" class="cal-wd">Th</text>
+      <text x="144" y="54" class="cal-wd">Fr</text>
+      <text x="174" y="54" class="cal-wd">Sa</text>
+      <text x="204" y="54" class="cal-wd">Su</text>
+
+      <!-- Row 1 -->
+      <text x="24" y="80" class="cal-out">30</text>
+      <text x="54" y="80" class="cal-day">1</text>
+      <text x="84" y="80" class="cal-day">2</text>
+      <text x="114" y="80" class="cal-day" font-weight="700">3</text>
+      <circle cx="114" cy="87" r="2.2" fill="#7A5AF8"/>
+      <text x="144" y="80" class="cal-day">4</text>
+      <text x="174" y="80" class="cal-day">5</text>
+      <text x="204" y="80" class="cal-day">6</text>
+
+      <!-- Row 2 -->
+      <text x="24" y="114" class="cal-day">7</text>
+      <text x="54" y="114" class="cal-day">8</text>
+      <text x="84" y="114" class="cal-day">9</text>
+      <text x="114" y="114" class="cal-day">10</text>
+      <text x="144" y="114" class="cal-day" font-weight="700">11</text>
+      <circle cx="144" cy="121" r="2.2" fill="#7A5AF8"/>
+      <text x="174" y="114" class="cal-day">12</text>
+      <text x="204" y="114" class="cal-day" font-weight="700">13</text>
+      <circle cx="204" cy="121" r="2.2" fill="#7A5AF8"/>
+
+      <!-- Row 3 (14 selected) -->
+      <rect x="10" y="132" width="28" height="30" rx="9" fill="#7A5AF8"/>
+      <text x="24" y="150" class="white-text" text-anchor="middle">14</text>
+      <circle cx="24" cy="157" r="2.2" fill="#FFFFFF"/>
+      <text x="54" y="150" class="cal-day">15</text>
+      <text x="84" y="150" class="cal-day">16</text>
+      <text x="114" y="150" class="cal-day">17</text>
+      <text x="144" y="150" class="cal-day">18</text>
+      <text x="174" y="150" class="cal-day">19</text>
+      <text x="204" y="150" class="cal-day">20</text>
+
+      <!-- Row 4 -->
+      <text x="24" y="186" class="cal-day">21</text>
+      <text x="54" y="186" class="cal-day">22</text>
+      <text x="84" y="186" class="cal-day">23</text>
+      <text x="114" y="186" class="cal-day">24</text>
+      <text x="144" y="186" class="cal-day">25</text>
+      <text x="174" y="186" class="cal-day">26</text>
+      <text x="204" y="186" class="cal-day">27</text>
+
+      <!-- Row 5 -->
+      <text x="24" y="218" class="cal-day">28</text>
+      <text x="54" y="218" class="cal-day">29</text>
+      <text x="84" y="218" class="cal-day">30</text>
+      <text x="114" y="218" class="cal-day">31</text>
+      <text x="144" y="218" class="cal-out">1</text>
+      <text x="174" y="218" class="cal-out">2</text>
+      <text x="204" y="218" class="cal-out">3</text>
+
+      <!-- Monthly Summary Footer -->
+      <line x1="16" y1="236" x2="212" y2="236" stroke="#F0EFEA" stroke-width="1"/>
+      <text x="114" y="254" class="muted" text-anchor="middle">4 active days · 13 records</text>
+    </g>
+
+    <!-- Topics & Relations Mini Preview Box under Calendar -->
+    <g transform="translate(20, 394)" filter="url(#cardShadow)">
+      <rect x="0" y="0" width="228" height="126" rx="14" class="card"/>
+      <text x="14" y="24" class="muted" font-weight="600">AUTO-INDEXED VIEWS</text>
+      <rect x="14" y="36" width="80" height="24" rx="12" fill="#F1EDFF"/>
+      <text x="26" y="52" class="accent-text">#food  6</text>
+      <rect x="102" y="36" width="106" height="24" rx="12" fill="#F1EDFF"/>
+      <text x="114" y="52" class="accent-text">#business  4</text>
+      <rect x="14" y="68" width="84" height="24" rx="12" fill="#E6F7F0"/>
+      <text x="26" y="84" class="pill-text">@Alex  3</text>
+      <rect x="106" y="68" width="90" height="24" rx="12" fill="#E6F7F0"/>
+      <text x="118" y="84" class="pill-text">@Maya  2</text>
+      <text x="14" y="112" class="muted">Zero manual folders needed</text>
+    </g>
+
+    <!-- Right Stream Column -->
+    <g transform="translate(264, 110)">
+      <!-- Compact Toolbar -->
+      <rect x="0" y="0" width="456" height="44" rx="12" class="card" filter="url(#cardShadow)"/>
+      <rect x="10" y="10" width="44" height="24" rx="12" fill="#EFEAFF"/>
+      <text x="32" y="26" class="accent-text" text-anchor="middle">All</text>
+      <rect x="60" y="10" width="60" height="24" rx="12" fill="#F4F5F7"/>
+      <circle cx="72" cy="22" r="3.5" fill="#3B82F6"/>
+      <text x="82" y="26" class="pill-text">Mine</text>
+      <rect x="126" y="10" width="62" height="24" rx="12" fill="#F4F5F7"/>
+      <circle cx="138" cy="22" r="3.5" fill="#F59E0B"/>
+      <text x="148" y="26" class="pill-text">Seen</text>
+      <rect x="278" y="9" width="166" height="26" rx="8" fill="#F4F5F7"/>
+      <text x="290" y="26" class="muted">Search notes, tags...</text>
+
+      <!-- Active Date Scope -->
+      <rect x="0" y="56" width="96" height="22" rx="11" fill="#EFEAFF"/>
+      <text x="10" y="71" class="accent-text">2026-12-14 ×</text>
+      <text x="108" y="71" class="muted">3 records</text>
+
+      <!-- Card 1 -->
+      <g transform="translate(0, 90)" filter="url(#cardShadow)">
+        <rect x="0" y="0" width="456" height="106" rx="14" class="card"/>
+        <rect x="14" y="14" width="58" height="22" rx="11" fill="#F4F5F7"/>
+        <circle cx="25" cy="25" r="3.5" fill="#3B82F6"/>
+        <text x="34" y="29" class="pill-text">Mine</text>
+        <text x="80" y="29" class="muted">11:30</text>
+        <rect x="120" y="14" width="52" height="22" rx="11" fill="#F1EDFF"/>
+        <text x="131" y="29" class="accent-text">#food</text>
+        <rect x="178" y="14" width="58" height="22" rx="11" fill="#E6F7F0"/>
+        <text x="189" y="29" class="pill-text">@Alex</text>
+        <text x="14" y="60" class="body">Best ramen shop on 5th Ave. Rich pork broth and handmade noodles —</text>
+        <text x="14" y="80" class="body">definitely coming back next weekend.</text>
+      </g>
+
+      <!-- Card 2 -->
+      <g transform="translate(0, 208)" filter="url(#cardShadow)">
+        <rect x="0" y="0" width="456" height="118" rx="14" class="card"/>
+        <rect x="14" y="14" width="58" height="22" rx="11" fill="#F4F5F7"/>
+        <circle cx="25" cy="25" r="3.5" fill="#F59E0B"/>
+        <text x="34" y="29" class="pill-text">Seen</text>
+        <text x="80" y="29" class="muted">10:15</text>
+        <rect x="120" y="14" width="76" height="22" rx="11" fill="#F1EDFF"/>
+        <text x="131" y="29" class="accent-text">#business</text>
+        <rect x="202" y="14" width="60" height="22" rx="11" fill="#E6F7F0"/>
+        <text x="213" y="29" class="pill-text">@Maya</text>
+        <text x="14" y="56" class="h3">Pricing model notes</text>
+        <text x="14" y="76" class="body">Comparing one-time purchases vs subscriptions for indie tools.</text>
+        <rect x="14" y="88" width="96" height="20" rx="10" fill="#EBF6FE"/>
+        <text x="24" y="102" class="muted">stripe.com ↗</text>
+        <rect x="118" y="88" width="128" height="20" rx="10" fill="#F3F0FF"/>
+        <text x="128" y="102" class="muted">↗ Launch checklist</text>
+      </g>
+
+      <!-- Card 3 -->
+      <g transform="translate(0, 338)" filter="url(#cardShadow)">
+        <rect x="0" y="0" width="456" height="72" rx="14" class="card"/>
+        <rect x="14" y="14" width="58" height="22" rx="11" fill="#F4F5F7"/>
+        <circle cx="25" cy="25" r="3.5" fill="#3B82F6"/>
+        <text x="34" y="29" class="pill-text">Mine</text>
+        <text x="80" y="29" class="muted">09:05</text>
+        <rect x="120" y="14" width="56" height="22" rx="11" fill="#F1EDFF"/>
+        <text x="131" y="29" class="accent-text">#ideas</text>
+        <text x="14" y="54" class="body">First snow of winter outside the studio window today.</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================== RIGHT: PHONE FULL-SCREEN REAL-TIME NOTE ==================== -->
+  <g transform="translate(826, 108)" filter="url(#shadow)">
+    <!-- Phone Frame -->
+    <rect x="0" y="0" width="322" height="540" rx="34" fill="#FFFFFF" stroke="#DCD6CB" stroke-width="2"/>
+    <!-- Dynamic Island -->
+    <rect x="111" y="14" width="100" height="24" rx="12" fill="#1F1D1B"/>
+
+    <!-- Floating iOS top controls -->
+    <circle cx="32" cy="64" r="16" fill="#FFFFFF" stroke="#ECEAE4" stroke-width="1"/>
+    <rect x="24" y="58" width="16" height="12" rx="2" fill="none" stroke="#37342F" stroke-width="1.4"/>
+    <rect x="218" y="48" width="88" height="32" rx="16" fill="#FFFFFF" stroke="#ECEAE4" stroke-width="1"/>
+    <text x="262" y="69" class="muted" text-anchor="middle">▤   📖   •••</text>
+
+    <!-- Ultra-compact 2-row Inline Attribute Card -->
+    <g transform="translate(16, 94)">
+      <rect x="0" y="0" width="290" height="74" rx="13" fill="#F4F5F7"/>
+      <!-- Row 1 -->
+      <rect x="10" y="10" width="54" height="24" rx="12" fill="#ECE6FF"/>
+      <circle cx="21" cy="22" r="3.2" fill="#3B82F6"/>
+      <text x="30" y="26" class="pill-text">Mine</text>
+      <rect x="69" y="10" width="54" height="24" rx="12" fill="#FFFFFF"/>
+      <circle cx="80" cy="22" r="3.2" fill="#F59E0B"/>
+      <text x="89" y="26" class="pill-text">Seen</text>
+      <rect x="129" y="10" width="86" height="24" rx="8" fill="#FFFFFF"/>
+      <text x="172" y="26" class="pill-text" text-anchor="middle">2026-12-14</text>
+      <text x="252" y="26" class="muted" text-anchor="middle">⑂  ≡  ⌃</text>
+      <!-- Row 2 -->
+      <rect x="10" y="42" width="60" height="22" rx="11" fill="#ECE6FF"/>
+      <text x="20" y="57" class="accent-text">#food ×</text>
+      <rect x="76" y="42" width="64" height="22" rx="11" fill="#E3F6EE"/>
+      <text x="86" y="57" class="pill-text">@Alex ×</text>
+      <rect x="146" y="42" width="52" height="22" rx="11" fill="#FFFFFF"/>
+      <text x="172" y="57" class="muted" text-anchor="middle">+ Tag</text>
+      <rect x="204" y="42" width="64" height="22" rx="11" fill="#FFFFFF"/>
+      <text x="236" y="57" class="muted" text-anchor="middle">+ Person</text>
+    </g>
+
+    <!-- De-emphasized muted auto-name title -->
+    <text x="20" y="196" class="muted">20261214-Best ramen shop on 5th</text>
+    <line x1="20" y1="206" x2="302" y2="206" stroke="#F0EFEA" stroke-width="1"/>
+
+    <!-- Clean Body Writing Area (Raw Properties Hidden!) -->
+    <text x="20" y="232" class="body" font-size="14">Best ramen shop on 5th Ave.</text>
+    <text x="20" y="256" class="body" font-size="14">Rich pork broth and handmade</text>
+    <text x="20" y="280" class="body" font-size="14">noodles — definitely coming back</text>
+    <text x="20" y="304" class="body" font-size="14">next weekend with [[Alex]].</text>
+    <rect x="197" y="291" width="2" height="17" fill="#7A5AF8"/>
+
+    <!-- Annotation pill -->
+    <rect x="20" y="346" width="282" height="62" rx="12" fill="#FAF8F4" stroke="#E8E3D9" stroke-width="1"/>
+    <text x="34" y="368" class="mono">Records/2026-12/20261214-Best ramen...</text>
+    <text x="34" y="388" class="muted">• Standard Markdown + YAML · Auto-saved</text>
+    <text x="34" y="402" class="muted">• Raw Properties hidden · Zero save button</text>
+
+    <!-- Bottom floating dock -->
+    <rect x="46" y="486" width="230" height="38" rx="19" fill="#FFFFFF" stroke="#E8E5DF" stroke-width="1"/>
+    <text x="161" y="510" class="muted" text-anchor="middle" letter-spacing="8">‹ › + 2 ≡</text>
+  </g>
+
+  <!-- ==================== BOTTOM: 4 KEY MECHANISMS STRIP ==================== -->
+  <g transform="translate(52, 672)">
+    <!-- 1 -->
+    <rect x="0" y="0" width="262" height="92" rx="14" class="panel"/>
+    <circle cx="24" cy="28" r="11" fill="#7A5AF8"/>
+    <text x="24" y="32" class="badge-num">1</text>
+    <text x="44" y="32" class="callout-title">Auto-filed by month</text>
+    <text x="16" y="56" class="callout-desc">New notes file into Records/YYYY-MM/.</text>
+    <text x="16" y="74" class="callout-desc">Edit date → moves &amp; updates all links.</text>
+
+    <!-- 2 -->
+    <rect x="278" y="0" width="262" height="92" rx="14" class="panel"/>
+    <circle cx="302" cy="28" r="11" fill="#3B82F6"/>
+    <text x="302" y="32" class="badge-num">2</text>
+    <text x="322" y="32" class="callout-title">Untitled auto-naming</text>
+    <text x="294" y="56" class="callout-desc">Just start typing. Names from line 1</text>
+    <text x="294" y="74" class="callout-desc">on exit; blank drafts clean up.</text>
+
+    <!-- 3 -->
+    <rect x="556" y="0" width="262" height="92" rx="14" class="panel"/>
+    <circle cx="580" cy="28" r="11" fill="#10B981"/>
+    <text x="580" y="32" class="badge-num">3</text>
+    <text x="600" y="32" class="callout-title">People &amp; backlinks</text>
+    <text x="572" y="56" class="callout-desc">Group @people without empty files.</text>
+    <text x="572" y="74" class="callout-desc">Explore outgoing &amp; incoming links.</text>
+
+    <!-- 4 -->
+    <rect x="834" y="0" width="262" height="92" rx="14" class="panel"/>
+    <circle cx="858" cy="28" r="11" fill="#F59E0B"/>
+    <text x="858" y="32" class="badge-num">4</text>
+    <text x="878" y="32" class="callout-title">100% plain Markdown</text>
+    <text x="850" y="56" class="callout-desc">Standard YAML tags &amp; wikilinks.</text>
+    <text x="850" y="74" class="callout-desc">Desktop, iPhone, iPad &amp; Android.</text>
+  </g>
+</svg>
