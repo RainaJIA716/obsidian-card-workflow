@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+Polish for Community Plugins automated review (0 Errors, 0 Warnings):
+
+- Replaced all `!important` CSS declarations with higher-specificity selectors and Obsidian's native `--inline-title-*` CSS variables.
+- Updated manifest display name from all-caps `CARD` to title-case `Card Workflow`.
+
 ## 0.1.0
 
 First release of CARD (Capture, Attribute, Relate, Discover):

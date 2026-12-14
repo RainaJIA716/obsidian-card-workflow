@@ -1,6 +1,6 @@
 {
   "name": "card-workflow",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "CARD knowledge workflow plugin for Obsidian (Capture, Attribute, Relate, Discover).",
   "main": "main.js",
   "scripts": {

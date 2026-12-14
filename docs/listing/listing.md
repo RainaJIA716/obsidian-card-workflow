@@ -1,4 +1,4 @@
-# CARD — Obsidian Community Store Listing
+# Card Workflow — Obsidian Community Store Listing
 
 ## Icon
 

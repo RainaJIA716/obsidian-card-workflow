@@ -1,7 +1,7 @@
 {
   "id": "card-workflow",
-  "name": "CARD",
-  "version": "0.1.0",
+  "name": "Card Workflow",
+  "version": "0.1.1",
   "minAppVersion": "1.8.7",
   "description": "Folder-free memo stream: auto-file notes by date, auto-rename untitled notes, inline header bar for tags and people (hides properties), calendar timeline, topics and backlinks on mobile and iPhone.",
   "author": "yujia",

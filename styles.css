@@ -19,27 +19,36 @@
 	height: auto;
 }
 
-.view-content.card-hide-raw-props .metadata-container,
-.view-content.card-hide-raw-props .frontmatter-container,
-.view-content.card-hide-raw-props .cm-embed-block.metadata-container {
-	display: none !important;
+body .workspace-leaf-content[data-type="markdown"] .view-content.card-hide-raw-props .markdown-source-view .metadata-container,
+body .workspace-leaf-content[data-type="markdown"] .view-content.card-hide-raw-props .markdown-reading-view .metadata-container,
+body .workspace-leaf-content[data-type="markdown"] .view-content.card-hide-raw-props .frontmatter-container,
+body .workspace-leaf-content[data-type="markdown"] .view-content.card-hide-raw-props .cm-embed-block.metadata-container {
+	display: none;
 }
 
-/* De-emphasize inline title on CARD record notes so body content stays the hero */
-.view-content.card-record-note .inline-title {
-	font-size: 13px !important;
-	font-weight: 500 !important;
-	line-height: 1.45 !important;
-	color: var(--text-faint) !important;
-	margin-top: 0 !important;
-	margin-bottom: 10px !important;
-	padding-bottom: 6px !important;
+/* De-emphasize inline title on CARD record notes using Obsidian's CSS vars + high specificity */
+.view-content.card-record-note {
+	--inline-title-size: 13px;
+	--inline-title-weight: 500;
+	--inline-title-line-height: 1.45;
+	--inline-title-color: var(--text-faint);
+	--inline-title-margin-bottom: 10px;
+}
+
+body .workspace-leaf-content[data-type="markdown"] .view-content.card-record-note .inline-title {
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.45;
+	color: var(--text-faint);
+	margin-top: 0;
+	margin-bottom: 10px;
+	padding-bottom: 6px;
 	border-bottom: 1px solid var(--background-secondary);
 	transition: color 0.14s ease;
 }
 
-.view-content.card-record-note .inline-title:focus {
-	color: var(--text-normal) !important;
+body .workspace-leaf-content[data-type="markdown"] .view-content.card-record-note .inline-title:focus {
+	color: var(--text-normal);
 }
 
 /* ---------- Reset Obsidian's Default Button Chrome Inside CARD UI ---------- */
@@ -89,9 +98,9 @@
 }
 
 @container card-hb (max-width: 560px) {
-	.card-desktop-only,
-	.card-btn-label {
-		display: none !important;
+	.card-hb-date button.card-mini-btn.card-desktop-only,
+	.card-hb-actions button.card-icon-btn .card-btn-label {
+		display: none;
 	}
 }
 
@@ -1697,8 +1706,8 @@
 	margin-bottom: 10px;
 }
 
-.is-mobile .card-desktop-only {
-	display: none !important;
+.is-mobile .card-note-header button.card-mini-btn.card-desktop-only {
+	display: none;
 }
 
 /* Keep last workbench cards scrollable cleanly above iOS floating bottom dock */
@@ -1707,8 +1716,8 @@
 }
 
 @media (max-width: 720px) {
-	.card-desktop-only {
-		display: none !important;
+	.card-note-header button.card-mini-btn.card-desktop-only {
+		display: none;
 	}
 
 	.card-note-header {
