@@ -3,8 +3,11 @@ import type {
 	CardSettings,
 	DocRelations,
 	PersonStat,
+	ProjectStat,
+	ProjectStatus,
 	RecordEntry,
 	RelatedDocItem,
+	TodoStatus,
 	TopicStat,
 } from "./types";
 import {
@@ -84,7 +87,24 @@ export class CardIndexStore {
 
 	patchEntry(
 		path: string,
-		patch: Partial<Pick<RecordEntry, "source" | "date" | "tags" | "people">>
+		patch: Partial<
+			Pick<
+				RecordEntry,
+				| "source"
+				| "date"
+				| "tags"
+				| "people"
+				| "pinnedTopics"
+				| "todoStatus"
+				| "projectStatus"
+				| "isProject"
+				| "highlight"
+				| "startDate"
+				| "dueDate"
+				| "doneDate"
+				| "project"
+			>
+		>
 	): void {
 		const existing = this.entriesByPath.get(path);
 		if (!existing) return;
@@ -92,6 +112,15 @@ export class CardIndexStore {
 		if (patch.date !== undefined) existing.date = patch.date;
 		if (patch.tags !== undefined) existing.tags = [...patch.tags];
 		if (patch.people !== undefined) existing.people = [...patch.people];
+		if (patch.pinnedTopics !== undefined) existing.pinnedTopics = [...patch.pinnedTopics];
+		if (patch.todoStatus !== undefined) existing.todoStatus = patch.todoStatus;
+		if (patch.projectStatus !== undefined) existing.projectStatus = patch.projectStatus;
+		if (patch.isProject !== undefined) existing.isProject = patch.isProject;
+		if (patch.highlight !== undefined) existing.highlight = patch.highlight;
+		if (patch.startDate !== undefined) existing.startDate = patch.startDate;
+		if (patch.dueDate !== undefined) existing.dueDate = patch.dueDate;
+		if (patch.doneDate !== undefined) existing.doneDate = patch.doneDate;
+		if (patch.project !== undefined) existing.project = patch.project;
 		this.scheduleNotify();
 	}
 
@@ -223,6 +252,14 @@ export class CardIndexStore {
 		}
 		const tags = Array.from(tagSet);
 
+		// Per-topic pinned list from frontmatter
+		const pinnedSet = new Set<string>();
+		for (const raw of normalizeStringArray(fm.pinned_topics)) {
+			const clean = normalizeTag(raw);
+			if (clean) pinnedSet.add(clean);
+		}
+		const pinnedTopics = Array.from(pinnedSet);
+
 		// Links (external URLs)
 		const links = normalizeStringArray(fm.links);
 
@@ -262,6 +299,19 @@ export class CardIndexStore {
 		const explicitTitle = typeof fm.title === "string" ? fm.title : undefined;
 		const displayTitle = computeDisplayTitle(file.basename, firstLine, tags, explicitTitle);
 
+		// Todo & Project attributes (attribute-driven recognition)
+		const todoStatus = this.parseTodoStatus(fm.todo_status);
+		const rawProjectStatus = this.parseProjectStatus(fm.project_status);
+		const isProjectSource = this.isProjectSourceLabel(source, settings);
+		const isProject = rawProjectStatus !== null || isProjectSource;
+		const projectStatus: ProjectStatus | null = isProject ? (rawProjectStatus ?? "doing") : null;
+		const highlight = fm.highlight === true || fm.highlight === "true";
+		const startDate = this.parseFmDate(fm.start_date);
+		const dueDate = this.parseFmDate(fm.due_date);
+		const doneDate = this.parseFmDate(fm.done_date);
+		const project =
+			typeof fm.project === "string" ? extractLinkTarget(fm.project) : "";
+
 		return {
 			file,
 			path: file.path,
@@ -271,6 +321,7 @@ export class CardIndexStore {
 			date,
 			created,
 			tags,
+			pinnedTopics,
 			links: mergedLinks,
 			people,
 			related,
@@ -281,7 +332,48 @@ export class CardIndexStore {
 			displayTitle,
 			hasCustomTitle: displayTitle !== null,
 			mtime: file.stat.mtime,
+			todoStatus,
+			projectStatus,
+			isProject,
+			highlight,
+			startDate,
+			dueDate,
+			doneDate,
+			project,
 		};
+	}
+
+	private parseTodoStatus(raw: unknown): TodoStatus | null {
+		if (typeof raw !== "string") return null;
+		const v = raw.trim().toLowerCase();
+		if (v === "todo" || v === "doing" || v === "done" || v === "dropped") return v;
+		return null;
+	}
+
+	private parseProjectStatus(raw: unknown): ProjectStatus | null {
+		if (typeof raw !== "string") return null;
+		const v = raw.trim().toLowerCase();
+		if (v === "idea" || v === "doing" || v === "done" || v === "dropped") return v;
+		return null;
+	}
+
+	private parseFmDate(raw: unknown): string {
+		if (typeof raw === "string" && isValidISODate(raw.trim())) {
+			return raw.trim();
+		}
+		if (raw instanceof Date) {
+			return formatDateISO(raw);
+		}
+		return "";
+	}
+
+	isProjectSourceLabel(sourceLabel: string, settings?: CardSettings): boolean {
+		const clean = sourceLabel.trim();
+		if (!clean) return false;
+		const cfg = settings ?? this.getSettings();
+		const matched = cfg.sources.find((s) => s.label === clean);
+		if (matched?.id === "project") return true;
+		return clean === "项目" || clean.toLowerCase() === "project";
 	}
 
 	getEntry(path: string): RecordEntry | null {
@@ -309,6 +401,166 @@ export class CardIndexStore {
 			map.set(rec.date, (map.get(rec.date) ?? 0) + 1);
 		}
 		return map;
+	}
+
+	getTodos(): RecordEntry[] {
+		const order: Record<TodoStatus, number> = {
+			doing: 0,
+			todo: 1,
+			done: 2,
+			dropped: 3,
+		};
+		return this.getRecords()
+			.filter((e) => e.todoStatus !== null)
+			.sort((a, b) => {
+				const sa = a.todoStatus ? order[a.todoStatus] : 9;
+				const sb = b.todoStatus ? order[b.todoStatus] : 9;
+				if (sa !== sb) return sa - sb;
+
+				if (a.todoStatus === "doing" || a.todoStatus === "todo") {
+					if (a.dueDate && b.dueDate) {
+						if (a.dueDate !== b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+					} else if (a.dueDate) {
+						return -1;
+					} else if (b.dueDate) {
+						return 1;
+					}
+					if (a.date !== b.date) return b.date.localeCompare(a.date);
+					return b.mtime - a.mtime;
+				}
+
+				if (a.todoStatus === "done") {
+					const da = a.doneDate || a.date;
+					const db = b.doneDate || b.date;
+					if (da !== db) return db.localeCompare(da);
+					return b.mtime - a.mtime;
+				}
+
+				if (a.date !== b.date) return b.date.localeCompare(a.date);
+				return b.mtime - a.mtime;
+			});
+	}
+
+	private resolvesToPath(linkTarget: string, sourcePath: string, targetPath: string, targetBasename: string): boolean {
+		if (!linkTarget) return false;
+		if (linkTarget === targetBasename || linkTarget === targetPath) return true;
+		const dest = this.app.metadataCache.getFirstLinkpathDest(linkTarget, sourcePath);
+		return dest?.path === targetPath;
+	}
+
+	getProjects(): ProjectStat[] {
+		const allEntries = this.getAllEntries();
+		const allRecords = this.getRecords();
+		const allTodos = this.getTodos();
+		const resolvedLinks = this.app.metadataCache.resolvedLinks;
+		const projectEntries = allRecords.filter((e) => e.isProject);
+
+		const statusOrder: Record<ProjectStatus, number> = {
+			doing: 0,
+			idea: 1,
+			done: 2,
+			dropped: 3,
+		};
+
+		const stats: ProjectStat[] = projectEntries.map((proj) => {
+			const todos = allTodos.filter(
+				(td) =>
+					td.path !== proj.path &&
+					this.resolvesToPath(td.project, td.path, proj.path, proj.basename)
+			);
+
+			const todoCounts = { todo: 0, doing: 0, done: 0, dropped: 0 };
+			for (const td of todos) {
+				if (td.todoStatus) todoCounts[td.todoStatus] += 1;
+			}
+
+			const relatedDocs: RecordEntry[] = [];
+			const seenDocPaths = new Set<string>([proj.path]);
+			for (const td of todos) seenDocPaths.add(td.path);
+
+			for (const entry of allEntries) {
+				if (seenDocPaths.has(entry.path)) continue;
+				const linkedByProject = this.resolvesToPath(
+					entry.project,
+					entry.path,
+					proj.path,
+					proj.basename
+				);
+				const linkedByRelated = entry.related.some((r) =>
+					this.resolvesToPath(r, entry.path, proj.path, proj.basename)
+				);
+				const linkedByBody =
+					entry.inlineLinks.some((r) =>
+						this.resolvesToPath(r, entry.path, proj.path, proj.basename)
+					) || Boolean(resolvedLinks[entry.path]?.[proj.path]);
+
+				if (linkedByProject || linkedByRelated || linkedByBody) {
+					seenDocPaths.add(entry.path);
+					relatedDocs.push(entry);
+				}
+			}
+
+			relatedDocs.sort((a, b) => {
+				if (a.date !== b.date) return b.date.localeCompare(a.date);
+				return b.mtime - a.mtime;
+			});
+
+			const name = proj.displayTitle || proj.basename;
+			const status = proj.projectStatus ?? "doing";
+
+			return {
+				name,
+				path: proj.path,
+				entry: proj,
+				status,
+				highlight: proj.highlight,
+				todos,
+				relatedDocs,
+				todoCounts,
+				progressDone: todoCounts.done,
+				progressTotal: todoCounts.todo + todoCounts.doing + todoCounts.done,
+			};
+		});
+
+		return stats.sort((a, b) => {
+			const sa = statusOrder[a.status];
+			const sb = statusOrder[b.status];
+			if (sa !== sb) return sa - sb;
+			if (a.highlight !== b.highlight) return a.highlight ? -1 : 1;
+			const da = a.entry.startDate || a.entry.date;
+			const db = b.entry.startDate || b.entry.date;
+			if (da !== db) return db.localeCompare(da);
+			return b.entry.mtime - a.entry.mtime;
+		});
+	}
+
+	matchesTimeScope(entry: RecordEntry, year: number | null, month: number | null): boolean {
+		if (!year) return true;
+		const yStr = String(year);
+		const mStr = month ? String(month).padStart(2, "0") : "";
+		const scopeStart = month ? `${yStr}-${mStr}-01` : `${yStr}-01-01`;
+		const scopeEnd = month ? `${yStr}-${mStr}-31` : `${yStr}-12-31`;
+
+		const keyDates = [entry.startDate, entry.dueDate, entry.doneDate].filter(Boolean);
+		for (const d of keyDates) {
+			if (d >= scopeStart && d <= scopeEnd) return true;
+		}
+
+		if (entry.startDate) {
+			const isActive =
+				entry.todoStatus === "doing" ||
+				entry.projectStatus === "doing" ||
+				Boolean(entry.doneDate);
+			if (isActive) {
+				const spanEnd = entry.doneDate || formatDateISO(new Date());
+				if (entry.startDate <= scopeEnd && spanEnd >= scopeStart) return true;
+			}
+		}
+
+		if (keyDates.length === 0) {
+			return entry.date >= scopeStart && entry.date <= scopeEnd;
+		}
+		return false;
 	}
 
 	getTopics(): TopicStat[] {

@@ -250,11 +250,19 @@ export function extractBodyPreview(body: string, maxChars = 240): string {
 }
 
 /**
+ * Native Obsidian untitled filenames (e.g. 未命名, 未命名 1, Untitled, Untitled 1)
+ * created by mobile widgets or Obsidian's native "+" button.
+ */
+export function isNativeUntitledBasename(basename: string): boolean {
+	return /^(?:未命名|Untitled)(?:\s+\d+)?$/i.test(basename.trim());
+}
+
+/**
  * Placeholder filenames created before the user writes anything:
- * e.g. 20261214-1005 or 20261214-1005-2
+ * e.g. 20261214-1005, 20261214-1005-2, 未命名, Untitled 1
  */
 export function isPlaceholderBasename(basename: string): boolean {
-	return /^\d{8}-\d{4}(?:-\d+)?$/.test(basename);
+	return /^\d{8}-\d{4}(?:-\d+)?$/.test(basename) || isNativeUntitledBasename(basename);
 }
 
 /**

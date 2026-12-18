@@ -1,6 +1,6 @@
 import { MarkdownView, Notice, TFile, normalizePath, type App } from "obsidian";
 import { t } from "./i18n";
-import type { CardSettings } from "./types";
+import type { CardSettings, ProjectStatus, RecordEntry, TodoStatus } from "./types";
 import {
 	extractSnippetTitle,
 	formatCreatedStamp,
@@ -8,6 +8,8 @@ import {
 	formatDateISO,
 	formatTimeHM,
 	getMonthFolderPath,
+	isFileInFolder,
+	isNativeUntitledBasename,
 	isPlaceholderBasename,
 	isValidISODate,
 	normalizeFolderPath,
@@ -23,6 +25,13 @@ export interface NewRecordOptions {
 	source?: string;
 	tags?: string[];
 	people?: string[];
+	todoStatus?: TodoStatus;
+	projectStatus?: ProjectStatus;
+	highlight?: boolean;
+	startDate?: string;
+	dueDate?: string;
+	doneDate?: string;
+	project?: string;
 }
 
 export class RecordManager {
@@ -30,6 +39,8 @@ export class RecordManager {
 	private getSettings: () => CardSettings;
 	/** Paths of notes created in this session that are still eligible for Scheme B auto-naming / empty-draft cleanup */
 	private freshDraftPaths = new Set<string>();
+	/** Paths of native untitled notes (e.g. from mobile widget / native "+") created in this session */
+	private nativeUntitledPaths = new Set<string>();
 	/** Paths that have already been auto-renamed once (never auto-rename again) */
 	private settledPaths = new Set<string>();
 	/** Paths currently being renamed internally by plugin (date move / auto-rename) */
@@ -47,6 +58,17 @@ export class RecordManager {
 		}
 		this.renameTimers.clear();
 		this.freshDraftPaths.clear();
+		this.nativeUntitledPaths.clear();
+	}
+
+	trackNativeUntitledIfApplicable(file: TFile): void {
+		if (!isNativeUntitledBasename(file.basename)) return;
+		const settings = this.getSettings();
+		const inRecords = isFileInFolder(file.path, settings.recordsFolder);
+		const inRoot = !file.parent || file.parent.path === "" || file.parent.path === "/";
+		if (inRecords || inRoot) {
+			this.nativeUntitledPaths.add(file.path);
+		}
 	}
 
 	async ensureFolder(folderPath: string): Promise<void> {
@@ -120,6 +142,27 @@ export class RecordManager {
 		} else {
 			yamlLines.push("people: []");
 		}
+		if (options?.todoStatus) {
+			yamlLines.push(`todo_status: ${options.todoStatus}`);
+		}
+		if (options?.projectStatus) {
+			yamlLines.push(`project_status: ${options.projectStatus}`);
+		}
+		if (options?.highlight) {
+			yamlLines.push("highlight: true");
+		}
+		if (options?.startDate && isValidISODate(options.startDate)) {
+			yamlLines.push(`start_date: ${options.startDate}`);
+		}
+		if (options?.dueDate && isValidISODate(options.dueDate)) {
+			yamlLines.push(`due_date: ${options.dueDate}`);
+		}
+		if (options?.doneDate && isValidISODate(options.doneDate)) {
+			yamlLines.push(`done_date: ${options.doneDate}`);
+		}
+		if (options?.project) {
+			yamlLines.push(`project: "[[${options.project}]]"`);
+		}
 		yamlLines.push("---", "");
 
 		const file = await this.app.vault.create(filePath, yamlLines.join("\n"));
@@ -145,6 +188,131 @@ export class RecordManager {
 	private yamlQuote(val: string): string {
 		if (/^[a-zA-Z0-9_\u4e00-\u9fa5-]+$/.test(val)) return val;
 		return JSON.stringify(val);
+	}
+
+	async setTodoStatus(
+		file: TFile,
+		nextStatus: TodoStatus | null,
+		current?: Pick<RecordEntry, "startDate" | "doneDate">
+	): Promise<Partial<RecordEntry>> {
+		const todayISO = formatDateISO(new Date());
+		const patch: Partial<RecordEntry> = { todoStatus: nextStatus };
+
+		let nextStart = current?.startDate ?? "";
+		let nextDone = current?.doneDate ?? "";
+
+		if (nextStatus === null) {
+			patch.todoStatus = null;
+		} else if (nextStatus === "doing") {
+			if (!nextStart) {
+				nextStart = todayISO;
+				patch.startDate = todayISO;
+			}
+			if (nextDone) {
+				nextDone = "";
+				patch.doneDate = "";
+			}
+		} else if (nextStatus === "done") {
+			nextDone = todayISO;
+			patch.doneDate = todayISO;
+		} else {
+			if (nextDone) {
+				nextDone = "";
+				patch.doneDate = "";
+			}
+		}
+
+		await this.updateFrontmatter(file, (fm) => {
+			if (nextStatus === null) {
+				delete fm.todo_status;
+				delete fm.due_date;
+				if (!fm.project_status) {
+					delete fm.start_date;
+					delete fm.done_date;
+				}
+				return;
+			}
+			fm.todo_status = nextStatus;
+			if (nextStatus === "doing" && !fm.start_date) {
+				fm.start_date = todayISO;
+			}
+			if (nextStatus === "done") {
+				fm.done_date = todayISO;
+			} else if (fm.done_date) {
+				delete fm.done_date;
+			}
+		});
+		return patch;
+	}
+
+	async setProjectStatus(
+		file: TFile,
+		nextStatus: ProjectStatus,
+		current?: Pick<RecordEntry, "date" | "startDate" | "doneDate">
+	): Promise<Partial<RecordEntry>> {
+		const todayISO = formatDateISO(new Date());
+		const patch: Partial<RecordEntry> = {
+			projectStatus: nextStatus,
+			isProject: true,
+		};
+
+		if (!current?.startDate) {
+			const fallbackStart = current?.date || todayISO;
+			patch.startDate = fallbackStart;
+		}
+		if (nextStatus === "done") {
+			patch.doneDate = todayISO;
+		} else if (current?.doneDate) {
+			patch.doneDate = "";
+		}
+
+		await this.updateFrontmatter(file, (fm) => {
+			fm.project_status = nextStatus;
+			if (!fm.start_date) {
+				fm.start_date = current?.date || todayISO;
+			}
+			if (nextStatus === "done") {
+				fm.done_date = todayISO;
+			} else if (fm.done_date) {
+				delete fm.done_date;
+			}
+		});
+		return patch;
+	}
+
+	async toggleProjectHighlight(file: TFile, nextHighlight: boolean): Promise<void> {
+		await this.updateFrontmatter(file, (fm) => {
+			if (nextHighlight) {
+				fm.highlight = true;
+			} else {
+				delete fm.highlight;
+			}
+		});
+	}
+
+	async toggleTopicPin(file: TFile, topic: string): Promise<string[]> {
+		const cleanTopic = normalizeTag(topic);
+		if (!cleanTopic) return [];
+
+		let nextPinned: string[] = [];
+		await this.updateFrontmatter(file, (fm) => {
+			const current = normalizeStringArray(fm.pinned_topics)
+				.map(normalizeTag)
+				.filter(Boolean);
+			const set = new Set<string>(current);
+			if (set.has(cleanTopic)) {
+				set.delete(cleanTopic);
+			} else {
+				set.add(cleanTopic);
+			}
+			nextPinned = Array.from(set);
+			if (nextPinned.length > 0) {
+				fm.pinned_topics = nextPinned;
+			} else {
+				delete fm.pinned_topics;
+			}
+		});
+		return nextPinned;
 	}
 
 	async updateFrontmatter(
@@ -236,13 +404,35 @@ export class RecordManager {
 		const body = stripFrontmatter(content);
 		const cache = this.app.metadataCache.getFileCache(file);
 		const fm = (cache?.frontmatter ?? {}) as Record<string, unknown>;
-		if (fm.type !== "record") return;
+		const isNativeUntitled = isNativeUntitledBasename(file.basename);
+		const inRecords = isFileInFolder(file.path, settings.recordsFolder);
+		const isTrackedNative = this.nativeUntitledPaths.has(file.path);
 
+		const isEligibleRecord =
+			fm.type === "record" ||
+			(isNativeUntitled && (isTrackedNative || (inRecords && fm.type !== "person")));
+		if (!isEligibleRecord) return;
+
+		// Ensure native widget / untitled notes get standard CARD frontmatter before renaming
+		const now = new Date(file.stat.ctime || Date.now());
 		const dateStr =
 			typeof fm.date === "string" && isValidISODate(fm.date)
 				? fm.date
-				: formatDateISO(new Date(file.stat.ctime));
+				: formatDateISO(now);
 		const dateCompact = formatDateCompact(dateStr);
+
+		if (fm.type !== "record" && body.trim().length > 0) {
+			await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+				if (!frontmatter.type) frontmatter.type = "record";
+				if (!frontmatter.source) {
+					frontmatter.source = settings.defaultSource || settings.sources[0]?.label || "我的";
+				}
+				if (!frontmatter.date) frontmatter.date = dateStr;
+				if (!frontmatter.created) frontmatter.created = formatCreatedStamp(now);
+				if (!frontmatter.tags) frontmatter.tags = [];
+				if (!frontmatter.people) frontmatter.people = [];
+			});
+		}
 
 		const maxChars = Math.max(6, Math.min(40, settings.autoRenameMaxChars || 16));
 		const snippet = extractSnippetTitle(body, maxChars);
@@ -257,20 +447,30 @@ export class RecordManager {
 			if (tags.length > 0 && body.trim().length > 0) {
 				const firstTag = sanitizeFileName(tags[0]);
 				if (firstTag) {
-					desiredBase = `${file.basename}-${firstTag}`;
+					desiredBase = isNativeUntitled
+						? `${dateCompact}-${formatTimeHM(now)}-${firstTag}`
+						: `${file.basename}-${firstTag}`;
 				}
+			} else if (isNativeUntitled && body.trim().length > 0) {
+				desiredBase = `${dateCompact}-${formatTimeHM(now)}`;
 			}
 		}
 
 		if (!desiredBase || desiredBase === file.basename) return;
 
-		const parentFolder = file.parent?.path ?? "";
-		const targetPath = this.getUniqueFilePath(parentFolder, desiredBase, file.path);
+		// For native untitled notes created outside Records/YYYY-MM/, also file into Records/YYYY-MM/
+		let targetFolder = file.parent?.path ?? "";
+		if (isNativeUntitled && (isTrackedNative || inRecords)) {
+			targetFolder = getMonthFolderPath(settings.recordsFolder, dateStr);
+			await this.ensureFolder(targetFolder);
+		}
+		const targetPath = this.getUniqueFilePath(targetFolder, desiredBase, file.path);
 		if (targetPath === file.path) return;
 
 		const oldPath = file.path;
 		this.settledPaths.add(targetPath);
 		this.freshDraftPaths.delete(oldPath);
+		this.nativeUntitledPaths.delete(oldPath);
 		this.internalRenameTargets.add(targetPath);
 
 		try {
@@ -318,6 +518,7 @@ export class RecordManager {
 		if (normalizeStringArray(fm.links).length > 0) return false;
 		if (normalizeStringArray(fm.people).length > 0) return false;
 		if (normalizeStringArray(fm.related).length > 0) return false;
+		if (fm.todo_status || fm.project_status || fm.project) return false;
 		return true;
 	}
 
@@ -332,6 +533,7 @@ export class RecordManager {
 			this.renameTimers.delete(oldPath);
 		}
 		this.freshDraftPaths.delete(oldPath);
+		this.nativeUntitledPaths.delete(oldPath);
 		if (!this.settledPaths.has(newPath)) {
 			this.settledPaths.add(newPath);
 		}

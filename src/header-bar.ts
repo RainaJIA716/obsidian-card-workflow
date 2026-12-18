@@ -2,7 +2,7 @@ import { MarkdownView, Platform, TFile, setIcon, type App } from "obsidian";
 import { t } from "./i18n";
 import type { CardIndexStore } from "./index-store";
 import type { RecordManager } from "./record-manager";
-import type { CardSettings, RecordEntry, WorkbenchJumpTarget } from "./types";
+import type { CardSettings, ProjectStatus, RecordEntry, TodoStatus, WorkbenchJumpTarget } from "./types";
 import {
 	extractLinkTarget,
 	formatDateISO,
@@ -21,7 +21,7 @@ export interface HeaderBarHost {
 	openWorkbench: (target?: WorkbenchJumpTarget) => Promise<void>;
 }
 
-type ActivePicker = "tag" | "person" | null;
+type ActivePicker = "tag" | "person" | "project" | null;
 
 interface MountedHeader {
 	el: HTMLElement;
@@ -214,11 +214,42 @@ export class RecordHeaderController {
 			pill.createSpan({ text: opt.label });
 			pill.addEventListener("click", () => {
 				if (entry.source === opt.label) return;
-				this.host.store.patchEntry(file.path, { source: opt.label });
-				this.syncView(view, true);
-				void this.host.manager.updateFrontmatter(file, (fm) => {
-					fm.source = opt.label;
-				});
+				const becomingProject = this.host.store.isProjectSourceLabel(opt.label, settings);
+				const leavingProject = entry.isProject && !becomingProject;
+
+				if (becomingProject) {
+					const nextProjectStatus: ProjectStatus = entry.projectStatus ?? "doing";
+					const nextStart = entry.startDate || entry.date;
+					this.host.store.patchEntry(file.path, {
+						source: opt.label,
+						isProject: true,
+						projectStatus: nextProjectStatus,
+						startDate: nextStart,
+					});
+					this.syncView(view, true);
+					void this.host.manager.updateFrontmatter(file, (fm) => {
+						fm.source = opt.label;
+						if (!fm.project_status) fm.project_status = nextProjectStatus;
+						if (!fm.start_date) fm.start_date = nextStart;
+					});
+				} else if (leavingProject) {
+					this.host.store.patchEntry(file.path, {
+						source: opt.label,
+						isProject: false,
+						projectStatus: null,
+					});
+					this.syncView(view, true);
+					void this.host.manager.updateFrontmatter(file, (fm) => {
+						fm.source = opt.label;
+						delete fm.project_status;
+					});
+				} else {
+					this.host.store.patchEntry(file.path, { source: opt.label });
+					this.syncView(view, true);
+					void this.host.manager.updateFrontmatter(file, (fm) => {
+						fm.source = opt.label;
+					});
+				}
 			});
 		}
 
@@ -378,7 +409,44 @@ export class RecordHeaderController {
 			});
 		}
 
-		// Lightweight "+ 标签" and "+ 人物" trigger pills
+		// Linked project chip (for regular records & todos)
+		if (entry.project && !entry.isProject) {
+			const chip = metaRow.createSpan({ cls: "card-chip card-chip-project" });
+			const projIcon = chip.createSpan({ cls: "card-chip-ico" });
+			setIcon(projIcon, "folder-kanban");
+			const linkedProj = this.host.store
+				.getProjects()
+				.find(
+					(p) =>
+						p.entry.basename === entry.project ||
+						p.name === entry.project ||
+						p.path === entry.project
+				);
+			const projLabel = linkedProj?.name ?? entry.project;
+			const labelEl = chip.createSpan({ cls: "card-chip-text", text: projLabel });
+			labelEl.addEventListener("click", () => {
+				void this.host.openWorkbench({
+					tab: "projects",
+					projectPath: linkedProj?.path,
+					projectName: entry.project,
+				});
+			});
+			const del = chip.createEl("button", {
+				cls: "card-chip-del",
+				text: "×",
+				attr: { type: "button", "aria-label": strings.remove },
+			});
+			del.addEventListener("click", (ev) => {
+				ev.stopPropagation();
+				this.host.store.patchEntry(file.path, { project: "" });
+				this.syncView(view, true);
+				void this.host.manager.updateFrontmatter(file, (fm) => {
+					delete fm.project;
+				});
+			});
+		}
+
+		// Lightweight trigger pills
 		const addTagTrigger = metaRow.createEl("button", {
 			cls: `card-add-trigger ${state.openPicker === "tag" ? "is-active" : ""}`,
 			text: strings.addTagBtn,
@@ -401,12 +469,193 @@ export class RecordHeaderController {
 			this.syncView(view, true);
 		});
 
-		// ---- On-Demand Picker Tray (Only shown when "+ 标签" or "+ 人物" is active) ----
+		if (!entry.isProject && !entry.project) {
+			const addProjTrigger = metaRow.createEl("button", {
+				cls: `card-add-trigger ${state.openPicker === "project" ? "is-active" : ""}`,
+				text: strings.addProjectLinkBtn,
+				attr: { type: "button" },
+			});
+			addProjTrigger.addEventListener("click", () => {
+				state.openPicker = state.openPicker === "project" ? null : "project";
+				state.pickerQuery = "";
+				this.syncView(view, true);
+			});
+		}
+
+		if (!entry.isProject && !entry.todoStatus) {
+			const setTodoTrigger = metaRow.createEl("button", {
+				cls: "card-add-trigger",
+				text: strings.setTodoBtn,
+				attr: { type: "button" },
+			});
+			setTodoTrigger.addEventListener("click", () => {
+				this.host.store.patchEntry(file.path, { todoStatus: "todo" });
+				this.syncView(view, true);
+				void this.host.manager.setTodoStatus(file, "todo", entry);
+			});
+		}
+
+		// ---- On-Demand Row 3: Todo bar or Project bar ----
+		if (entry.todoStatus !== null) {
+			this.renderTodoBar(view, file, entry, inner);
+		} else if (entry.isProject) {
+			this.renderProjectBar(view, file, entry, inner);
+		}
+
+		// ---- On-Demand Picker Tray (Only shown when a trigger is active) ----
 		if (state.openPicker === "tag") {
 			this.renderPickerTray(view, file, entry, state, inner, "tag");
 		} else if (state.openPicker === "person") {
 			this.renderPickerTray(view, file, entry, state, inner, "person");
+		} else if (state.openPicker === "project") {
+			this.renderPickerTray(view, file, entry, state, inner, "project");
 		}
+	}
+
+	private renderTodoBar(
+		view: MarkdownView,
+		file: TFile,
+		entry: RecordEntry,
+		parent: HTMLElement
+	): void {
+		const strings = t();
+		const row = parent.createDiv({ cls: "card-hb-row card-hb-status-row" });
+
+		const statuses: Array<{ id: TodoStatus; label: string }> = [
+			{ id: "todo", label: strings.todoStatusTodo },
+			{ id: "doing", label: strings.todoStatusDoing },
+			{ id: "done", label: strings.todoStatusDone },
+			{ id: "dropped", label: strings.todoStatusDropped },
+		];
+
+		const statusGroup = row.createDiv({ cls: "card-hb-status-group" });
+		for (const st of statuses) {
+			const active = entry.todoStatus === st.id;
+			const btn = statusGroup.createEl("button", {
+				cls: `card-status-pill is-status-${st.id} ${active ? "is-active" : ""}`,
+				text: st.label,
+				attr: { type: "button" },
+			});
+			btn.addEventListener("click", () => {
+				if (entry.todoStatus === st.id) return;
+				const todayISO = formatDateISO(new Date());
+				const patch: Partial<RecordEntry> = { todoStatus: st.id };
+				if (st.id === "doing" && !entry.startDate) patch.startDate = todayISO;
+				if (st.id === "done") patch.doneDate = todayISO;
+				else if (entry.doneDate) patch.doneDate = "";
+				this.host.store.patchEntry(file.path, patch);
+				this.syncView(view, true);
+				void this.host.manager.setTodoStatus(file, st.id, entry);
+			});
+		}
+
+		const datesWrap = row.createDiv({ cls: "card-hb-dates-inline" });
+		this.renderInlineDateField(view, file, datesWrap, strings.startDateLabel, "start_date", "startDate", entry.startDate);
+		this.renderInlineDateField(view, file, datesWrap, strings.dueDateLabel, "due_date", "dueDate", entry.dueDate);
+		if (entry.todoStatus === "done" || entry.doneDate) {
+			this.renderInlineDateField(view, file, datesWrap, strings.doneDateLabel, "done_date", "doneDate", entry.doneDate);
+		}
+
+		const removeBtn = row.createEl("button", {
+			cls: "card-icon-btn card-hb-clear-status",
+			attr: { type: "button", title: strings.removeTodoTooltip, "aria-label": strings.removeTodoTooltip },
+		});
+		setIcon(removeBtn, "x");
+		removeBtn.addEventListener("click", () => {
+			this.host.store.patchEntry(file.path, {
+				todoStatus: null,
+				dueDate: "",
+				startDate: "",
+				doneDate: "",
+			});
+			this.syncView(view, true);
+			void this.host.manager.setTodoStatus(file, null, entry);
+		});
+	}
+
+	private renderProjectBar(
+		view: MarkdownView,
+		file: TFile,
+		entry: RecordEntry,
+		parent: HTMLElement
+	): void {
+		const strings = t();
+		const row = parent.createDiv({ cls: "card-hb-row card-hb-status-row" });
+
+		const statuses: Array<{ id: ProjectStatus; label: string }> = [
+			{ id: "idea", label: strings.projectStatusIdea },
+			{ id: "doing", label: strings.projectStatusDoing },
+			{ id: "done", label: strings.projectStatusDone },
+			{ id: "dropped", label: strings.projectStatusDropped },
+		];
+
+		const statusGroup = row.createDiv({ cls: "card-hb-status-group" });
+		for (const st of statuses) {
+			const active = (entry.projectStatus ?? "doing") === st.id;
+			const btn = statusGroup.createEl("button", {
+				cls: `card-status-pill is-status-${st.id} ${active ? "is-active" : ""}`,
+				text: st.label,
+				attr: { type: "button" },
+			});
+			btn.addEventListener("click", () => {
+				if ((entry.projectStatus ?? "doing") === st.id) return;
+				const todayISO = formatDateISO(new Date());
+				const patch: Partial<RecordEntry> = { projectStatus: st.id, isProject: true };
+				if (!entry.startDate) patch.startDate = entry.date || todayISO;
+				if (st.id === "done") patch.doneDate = todayISO;
+				else if (entry.doneDate) patch.doneDate = "";
+				this.host.store.patchEntry(file.path, patch);
+				this.syncView(view, true);
+				void this.host.manager.setProjectStatus(file, st.id, entry);
+			});
+		}
+
+		const hlBtn = row.createEl("button", {
+			cls: `card-highlight-pill ${entry.highlight ? "is-active" : ""}`,
+			attr: { type: "button", title: strings.highlightLabel },
+		});
+		const starIco = hlBtn.createSpan({ cls: "card-inline-ico" });
+		setIcon(starIco, "star");
+		hlBtn.createSpan({ text: strings.highlightShort });
+		hlBtn.addEventListener("click", () => {
+			const next = !entry.highlight;
+			this.host.store.patchEntry(file.path, { highlight: next });
+			this.syncView(view, true);
+			void this.host.manager.toggleProjectHighlight(file, next);
+		});
+
+		const datesWrap = row.createDiv({ cls: "card-hb-dates-inline" });
+		this.renderInlineDateField(view, file, datesWrap, strings.startDateLabel, "start_date", "startDate", entry.startDate || entry.date);
+		if (entry.projectStatus === "done" || entry.doneDate) {
+			this.renderInlineDateField(view, file, datesWrap, strings.doneDateLabel, "done_date", "doneDate", entry.doneDate);
+		}
+	}
+
+	private renderInlineDateField(
+		view: MarkdownView,
+		file: TFile,
+		parent: HTMLElement,
+		label: string,
+		fmKey: "start_date" | "due_date" | "done_date",
+		entryKey: "startDate" | "dueDate" | "doneDate",
+		value: string
+	): void {
+		const wrap = parent.createEl("label", { cls: "card-hb-date-field" });
+		wrap.createSpan({ cls: "card-hb-date-label", text: label });
+		const inp = wrap.createEl("input", {
+			cls: "card-date-input card-date-input-compact",
+			attr: { type: "date", value },
+		});
+		inp.addEventListener("change", () => {
+			const next = inp.value.trim();
+			const clean = next && isValidISODate(next) ? next : "";
+			this.host.store.patchEntry(file.path, { [entryKey]: clean });
+			this.syncView(view, true);
+			void this.host.manager.updateFrontmatter(file, (fm) => {
+				if (clean) fm[fmKey] = clean;
+				else delete fm[fmKey];
+			});
+		});
 	}
 
 	private renderPickerTray(
@@ -415,18 +664,24 @@ export class RecordHeaderController {
 		entry: RecordEntry,
 		state: MountedHeader,
 		parent: HTMLElement,
-		kind: "tag" | "person"
+		kind: "tag" | "person" | "project"
 	): void {
 		const strings = t();
 		const tray = parent.createDiv({ cls: "card-picker-tray" });
 
 		// Input bar + Add + Done
 		const inputRow = tray.createDiv({ cls: "card-picker-input-row" });
+		const placeholder =
+			kind === "tag"
+				? strings.addTagPlaceholder
+				: kind === "person"
+					? strings.addPersonPlaceholder
+					: strings.addProjectLinkPlaceholder;
 		const input = inputRow.createEl("input", {
 			cls: "card-picker-input",
 			attr: {
 				type: "text",
-				placeholder: kind === "tag" ? strings.addTagPlaceholder : strings.addPersonPlaceholder,
+				placeholder,
 				value: state.pickerQuery,
 			},
 		});
@@ -437,8 +692,17 @@ export class RecordHeaderController {
 			state.pickerQuery = "";
 			if (kind === "tag") {
 				this.addTagToFile(view, file, entry, val);
-			} else {
+			} else if (kind === "person") {
 				this.addPersonToFile(view, file, entry, val);
+			} else {
+				const matched = this.host.store
+					.getProjects()
+					.find(
+						(p) =>
+							p.name.toLowerCase() === val.toLowerCase() ||
+							p.entry.basename.toLowerCase() === val.toLowerCase()
+					);
+				this.setProjectOnFile(view, file, state, matched ? matched.entry.basename : val);
 			}
 		};
 
@@ -483,7 +747,7 @@ export class RecordHeaderController {
 						this.addTagToFile(view, file, entry, tg);
 					});
 				}
-			} else {
+			} else if (kind === "person") {
 				const selected = new Set(entry.people);
 				const candidates = this.host.store
 					.getAllKnownPeopleNames()
@@ -498,6 +762,27 @@ export class RecordHeaderController {
 					pill.addEventListener("click", () => {
 						state.pickerQuery = "";
 						this.addPersonToFile(view, file, entry, p);
+					});
+				}
+			} else {
+				const projects = this.host.store
+					.getProjects()
+					.filter(
+						(p) =>
+							p.path !== file.path &&
+							(!lower ||
+								p.name.toLowerCase().includes(lower) ||
+								p.entry.basename.toLowerCase().includes(lower))
+					)
+					.slice(0, 14);
+				for (const p of projects) {
+					const pill = chipsWrap.createEl("button", {
+						cls: "card-quick-chip",
+						text: p.highlight ? `★ ${p.name}` : p.name,
+						attr: { type: "button" },
+					});
+					pill.addEventListener("click", () => {
+						this.setProjectOnFile(view, file, state, p.entry.basename);
 					});
 				}
 			}
@@ -541,6 +826,31 @@ export class RecordHeaderController {
 				const list = normalizeStringArray(fm.tags).map(normalizeTag).filter(Boolean);
 				if (!list.includes(clean)) list.push(clean);
 				fm.tags = list;
+			})
+			.then(() => {
+				window.setTimeout(() => {
+					this.host.store.refreshFile(file);
+					this.syncView(view);
+				}, 180);
+			});
+	}
+
+	private setProjectOnFile(
+		view: MarkdownView,
+		file: TFile,
+		state: MountedHeader,
+		projectTarget: string
+	): void {
+		const clean = extractLinkTarget(projectTarget);
+		if (!clean) return;
+		state.openPicker = null;
+		state.pickerQuery = "";
+		this.host.store.patchEntry(file.path, { project: clean });
+		this.syncView(view, true);
+
+		void this.host.manager
+			.updateFrontmatter(file, (fm) => {
+				fm.project = toWikilink(clean);
 			})
 			.then(() => {
 				window.setTimeout(() => {

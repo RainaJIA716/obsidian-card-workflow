@@ -115,6 +115,9 @@ export default class CardWorkflowPlugin extends Plugin {
 			this.syncMarkdownActions();
 
 			this.lastActiveFile = this.app.workspace.getActiveFile();
+			if (this.lastActiveFile) {
+				this.manager.trackNativeUntitledIfApplicable(this.lastActiveFile);
+			}
 
 			this.registerEvent(
 				this.app.metadataCache.on("changed", (file) => {
@@ -126,6 +129,7 @@ export default class CardWorkflowPlugin extends Plugin {
 			this.registerEvent(
 				this.app.vault.on("create", (f) => {
 					if (f instanceof TFile && f.extension === "md") {
+						this.manager.trackNativeUntitledIfApplicable(f);
 						this.store.refreshFile(f);
 					}
 				})
@@ -265,6 +269,16 @@ export default class CardWorkflowPlugin extends Plugin {
 		}
 		if (!Array.isArray(this.settings.presetTags)) {
 			this.settings.presetTags = [...DEFAULT_SETTINGS.presetTags];
+		}
+		if (!this.settings.projectSourceMigrated) {
+			const hasProjectSource = this.settings.sources.some(
+				(s) => s.id === "project" || s.label === "项目" || s.label.toLowerCase() === "project"
+			);
+			if (!hasProjectSource) {
+				this.settings.sources.push({ id: "project", label: "项目", color: "#8b5cf6" });
+			}
+			this.settings.projectSourceMigrated = true;
+			await this.saveData(this.settings);
 		}
 	}
 
